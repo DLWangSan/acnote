@@ -10,12 +10,14 @@ public sealed class ControlServer : IDisposable
 {
     private readonly Session _session;
     private readonly MainWindow _window;
+    private readonly Func<object?> _wordProvider;
     private readonly CancellationTokenSource _cancel = new();
 
-    public ControlServer(Session session, MainWindow window)
+    public ControlServer(Session session, MainWindow window, Func<object?>? wordProvider = null)
     {
         _session = session;
         _window = window;
+        _wordProvider = wordProvider ?? RunningWord.TryGet;
     }
 
     public void Start()
@@ -113,6 +115,7 @@ public sealed class ControlServer : IDisposable
                     Text(document.RootElement, "placement", "selection"), Text(document.RootElement, "anchor"),
                     Number(document.RootElement, "occurrence", 0))),
                 "ai-update-citations" => OnUi(AiUpdateCitations),
+                "ai-replace-citation" => OnUi(() => AiReplaceCitation(Strings(document.RootElement, "ids"), Strings(document.RootElement, "expectedIds"))),
                 _ => Fail("未知命令"),
             };
         }
@@ -158,7 +161,7 @@ public sealed class ControlServer : IDisposable
 
     private string AiStatus()
     {
-        var word = RunningWord.TryGet();
+        var word = _wordProvider();
         string? documentName = null;
         string? documentPath = null;
         if (word is not null)
@@ -321,6 +324,7 @@ public sealed class ControlServer : IDisposable
             selection = new { start, end, text = CleanWordText((string)selection.Range.Text) },
             context = new { start = contextStart, end = contextEnd, text = CleanWordText((string)context.Text) },
             boundLibraryPath = CitationDocument.GetLibraryPath(document),
+            citationIds = CitationDocument.SelectionIsCitation((object)selection) ? CitationDocument.SelectionIds((object)selection) : new List<string>(),
             styleId = CitationDocument.GetStyleId(document),
         });
     }
@@ -366,19 +370,33 @@ public sealed class ControlServer : IDisposable
         dynamic app = RequireWord();
         dynamic document = app.ActiveDocument;
         object wordDocument = document;
-        var bound = CitationDocument.GetLibraryPath(wordDocument);
-        if (string.IsNullOrWhiteSpace(bound)) CitationDocument.BindLibrary(wordDocument, _session.LibraryPath!);
-        else if (!string.Equals(Path.GetFullPath(bound), Path.GetFullPath(_session.LibraryPath!), StringComparison.OrdinalIgnoreCase))
-            return Fail("当前 Word 文档绑定的是另一份文献库，请先在 AcNote 中打开该库：" + bound);
+        CitationDocument.BindLibrary(wordDocument, _session.LibraryPath!);
         var styleId = CitationDocument.GetStyleId(wordDocument);
         var style = _session.Catalog.Get(string.IsNullOrWhiteSpace(styleId) ? _session.StyleId : styleId);
         CitationDocument.Refresh(wordDocument, style, store.Find);
         return JsonSerializer.Serialize(new { ok = true, document = (string)document.Name, styleId = style.Id });
     }
 
+    private string AiReplaceCitation(IReadOnlyList<string> ids, IReadOnlyList<string> expectedIds)
+    {
+        var store = RequireStore();
+        if (ids.Count == 0 || ids.Any(id => store.Find(id) is null)) return Fail("请提供当前库中已核验的文献 ID。");
+        dynamic app = RequireWord();
+        object document = app.ActiveDocument;
+        object selection = app.Selection;
+        if (!CitationDocument.SelectionIsCitation(selection)) return Fail("请先把光标放在待替换的 AcNote 引用中。");
+        var actual = CitationDocument.SelectionIds(selection);
+        if (expectedIds.Count == 0 || !actual.SequenceEqual(expectedIds)) return Fail("当前引用与 expectedIds 不符，未修改文档。请重新读取 get_word_context。");
+        var form = CitationDocument.SelectionForm(selection);
+        var style = _session.Catalog.Get(CitationDocument.GetStyleId(document));
+        CitationDocument.BindLibraryForSelectedCitation(document, _session.LibraryPath!, selection);
+        CitationDocument.ReplaceSelectedAndRefresh(document, selection, ids, form, style, store.Find);
+        return JsonSerializer.Serialize(new { ok = true, replacedIds = actual, ids });
+    }
+
     private LibraryStore RequireStore() => _session.Store ?? throw new InvalidOperationException("请先在 AcNote 中打开文献库。");
 
-    private static dynamic RequireWord() => RunningWord.TryGet() ?? throw new InvalidOperationException("请先打开 Word 文档。");
+    private dynamic RequireWord() => _wordProvider() ?? throw new InvalidOperationException("请先打开 Word 文档。");
 
     private static string SearchText(ReferenceItem item) => string.Join('\n', new[]
     {

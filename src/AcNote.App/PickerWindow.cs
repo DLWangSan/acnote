@@ -8,6 +8,8 @@ public sealed class PickerWindow : Window
 {
     private readonly ListBox _list = new() { SelectionMode = SelectionMode.Extended };
     private readonly RadioButton _narrative;
+    private readonly HashSet<string> _selectedIds = [];
+    private bool _filtering;
 
     public PickerWindow(Session session, string form = "parenthetical", IReadOnlyList<string>? selectedIds = null)
     {
@@ -40,7 +42,6 @@ public sealed class PickerWindow : Window
         var cancel = new Button { Content = "取消", MinWidth = 88, IsCancel = true };
         insert.Click += (_, _) =>
         {
-            SelectedIds = _list.SelectedItems.OfType<PickRow>().Select(row => row.Id).ToList();
             if (SelectedIds.Count == 0)
             {
                 MessageBox.Show(this, "请先选择文献。", "AcNote");
@@ -86,21 +87,48 @@ public sealed class PickerWindow : Window
 
         foreach (PickRow row in _list.Items)
             if (selectedIds?.Contains(row.Id) == true) _list.SelectedItems.Add(row);
+        foreach (PickRow row in _list.SelectedItems) _selectedIds.Add(row.Id);
+        var selectionCount = new TextBlock { Margin = new Thickness(0, 0, 0, 8) };
+        void UpdateCount() => selectionCount.Text = $"已选择 {_selectedIds.Count} 条（搜索后保留选择）";
+        UpdateCount();
+        _list.SelectionChanged += (_, e) =>
+        {
+            if (_filtering) return;
+            foreach (PickRow row in e.RemovedItems) _selectedIds.Remove(row.Id);
+            foreach (PickRow row in e.AddedItems) _selectedIds.Add(row.Id);
+            UpdateCount();
+        };
+        var clear = new Button { Content = "取消全选", MinWidth = 88, Margin = new Thickness(0, 0, 8, 0) };
+        clear.Click += (_, _) => { _selectedIds.Clear(); _list.UnselectAll(); UpdateCount(); };
+        buttons.Children.Insert(0, clear);
         var search = new TextBox { Margin = new Thickness(0, 0, 0, 12), ToolTip = "搜索题名、作者或年份" };
         var view = System.Windows.Data.CollectionViewSource.GetDefaultView(_list.Items);
-        search.TextChanged += (_, _) => view.Filter = value => value is PickRow row &&
-            (row.Title + " " + row.Meta).Contains(search.Text.Trim(), StringComparison.CurrentCultureIgnoreCase);
+        search.TextChanged += (_, _) =>
+        {
+            _filtering = true;
+            try
+            {
+                view.Filter = value => value is PickRow row &&
+                    (row.Title + " " + row.Meta).Contains(search.Text.Trim(), StringComparison.CurrentCultureIgnoreCase);
+                foreach (PickRow row in view)
+                    if (_selectedIds.Contains(row.Id) && !_list.SelectedItems.Contains(row)) _list.SelectedItems.Add(row);
+            }
+            finally { _filtering = false; }
+            UpdateCount();
+        };
         DockPanel.SetDock(search, Dock.Top);
+        DockPanel.SetDock(selectionCount, Dock.Bottom);
         _list.ItemTemplate = CreateTemplate();
         root.Children.Add(hint);
         root.Children.Add(search);
         root.Children.Add(buttons);
         root.Children.Add(forms);
+        root.Children.Add(selectionCount);
         root.Children.Add(_list);
         Content = root;
     }
 
-    public List<string> SelectedIds { get; private set; } = [];
+    public List<string> SelectedIds => _selectedIds.ToList();
 
     public string SelectedForm => _narrative.IsChecked == true ? "narrative" : "parenthetical";
 

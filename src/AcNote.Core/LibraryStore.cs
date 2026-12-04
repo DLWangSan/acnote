@@ -43,6 +43,15 @@ public sealed class LibraryStore
               extra_json TEXT
             );
             CREATE INDEX IF NOT EXISTS ix_refs_source ON refs(source_key);
+            CREATE TABLE IF NOT EXISTS import_sources (
+              source_key TEXT PRIMARY KEY,
+              reference_id TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS reference_trash (
+              id TEXT PRIMARY KEY,
+              item_json TEXT NOT NULL,
+              deleted_at TEXT NOT NULL
+            );
             """;
         command.ExecuteNonQuery();
         EnsureColumn(connection, "url", "TEXT");
@@ -111,7 +120,7 @@ public sealed class LibraryStore
         {
             using var connection = Open();
             using var command = connection.CreateCommand();
-            command.CommandText = "SELECT * FROM refs WHERE source_key = $source LIMIT 1";
+            command.CommandText = "SELECT * FROM refs WHERE id = COALESCE((SELECT reference_id FROM import_sources WHERE source_key = $source), (SELECT id FROM refs WHERE source_key = $source ORDER BY id LIMIT 1))";
             command.Parameters.AddWithValue("$source", sourceKey);
             using var reader = command.ExecuteReader();
             return reader.Read() ? Read(reader) : null;
@@ -158,15 +167,71 @@ public sealed class LibraryStore
         }
     }
 
+    internal void RememberImportSource(string sourceKey, string referenceId)
+    {
+        if (string.IsNullOrWhiteSpace(sourceKey)) return;
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "INSERT INTO import_sources(source_key, reference_id) VALUES($source, $id) ON CONFLICT(source_key) DO UPDATE SET reference_id = excluded.reference_id";
+            command.Parameters.AddWithValue("$source", sourceKey);
+            command.Parameters.AddWithValue("$id", referenceId);
+            command.ExecuteNonQuery();
+        }
+    }
+
     public void Delete(string id)
     {
         lock (_gate)
         {
             using var connection = Open();
+            using var transaction = connection.BeginTransaction();
             using var command = connection.CreateCommand();
-            command.CommandText = "DELETE FROM refs WHERE id = $id";
+            command.Transaction = transaction;
+            command.CommandText = "SELECT * FROM refs WHERE id = $id";
+            command.Parameters.AddWithValue("$id", id);
+            ReferenceItem? item;
+            using (var reader = command.ExecuteReader()) item = reader.Read() ? Read(reader) : null;
+            if (item is null) return;
+            command.CommandText = "INSERT INTO reference_trash(id, item_json, deleted_at) VALUES($id, $json, $at) ON CONFLICT(id) DO UPDATE SET item_json = excluded.item_json, deleted_at = excluded.deleted_at; DELETE FROM refs WHERE id = $id";
+            command.Parameters.AddWithValue("$json", JsonSerializer.Serialize(item, JsonOptions));
+            command.Parameters.AddWithValue("$at", DateTimeOffset.UtcNow.ToString("O"));
+            command.ExecuteNonQuery();
+            transaction.Commit();
+        }
+    }
+
+    public IReadOnlyList<DeletedReference> ListDeleted()
+    {
+        lock (_gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT item_json, deleted_at FROM reference_trash ORDER BY deleted_at DESC";
+            using var reader = command.ExecuteReader();
+            var items = new List<DeletedReference>();
+            while (reader.Read())
+                items.Add(new(JsonSerializer.Deserialize<ReferenceItem>(reader.GetString(0), JsonOptions)!, DateTimeOffset.Parse(reader.GetString(1))));
+            return items;
+        }
+    }
+
+    public bool Restore(string id)
+    {
+        lock (_gate)
+        {
+            var deleted = ListDeleted().FirstOrDefault(x => x.Item.Id == id);
+            if (deleted is null) return false;
+            // Keep the original ID, which is what Word's citation controls store.
+            // If already restored elsewhere, never overwrite the live record.
+            if (Find(id) is null) Save(deleted.Item);
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM reference_trash WHERE id = $id";
             command.Parameters.AddWithValue("$id", id);
             command.ExecuteNonQuery();
+            return true;
         }
     }
 

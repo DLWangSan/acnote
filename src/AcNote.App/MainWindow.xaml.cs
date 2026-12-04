@@ -19,7 +19,8 @@ public partial class MainWindow : Window
     private string? _shownId;
     private string _filterMode = "all";
     private readonly HashSet<string> _recentIds = [];
-    public List<string> SelectedIds => ReferenceList.Items.OfType<ReferenceRow>().Where(row => ReferenceList.SelectedItems.Contains(row)).Select(row => row.Id).ToList();
+    private readonly HashSet<string> _selectedIds = [];
+    public List<string> SelectedIds => _selectedIds.ToList();
     public string SelectedForm => (InsertFormCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "parenthetical";
 
 
@@ -33,7 +34,7 @@ public partial class MainWindow : Window
         MissingList.ItemsSource = _missing;
         TypeCombo.ItemsSource = ReferenceTypes.All.Select(item => new TypeChoice(item.Id, item.Label)).ToList();
         FillStyleCombo();
-        Reload(_session.Store?.List().FirstOrDefault()?.Id);
+        Reload(_session.Store?.List().FirstOrDefault()?.Id, selectRequested: true);
         Closing += (_, _) => SaveShown();
     }
 
@@ -88,6 +89,27 @@ public partial class MainWindow : Window
 
     public void SaveShown() => Save(_shownId);
 
+    private void ReferenceTrash_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session.Store is null) return;
+        SaveShown();
+        new ReferenceTrashWindow(_session.Store) { Owner = this }.ShowDialog();
+        Reload(_shownId);
+    }
+
+    private void CheckDocumentReferences_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!EnsureLibrary()) return;
+            SaveShown();
+            dynamic app = RunningWord.TryGet() ?? throw new InvalidOperationException("请先打开 Word 文档。");
+            object document = app.ActiveDocument;
+            MessageBox.Show(this, CitationDocument.ReferenceHealthReport(document, _session.Store!), "文档引用检查");
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "文档引用检查"); }
+    }
+
     private void FillStyleCombo()
     {
         _loading = true;
@@ -97,16 +119,16 @@ public partial class MainWindow : Window
         _loading = false;
     }
 
-    private void Reload(string? selectId)
+    private void Reload(string? selectId, bool selectRequested = false)
     {
         Save(_shownId);
         UpdateLibraryTitle();
         _loading = true;
-        var selectedIds = SelectedIds.ToHashSet();
         _rows.Clear();
         if (_session.Store is not LibraryStore store)
         {
             SummaryText.Text = "尚未打开文献库";
+            _selectedIds.Clear();
             _loading = false;
             ClearForm();
             return;
@@ -115,7 +137,10 @@ public partial class MainWindow : Window
         var filter = FilterBox.Text.Trim();
         var style = _session.CurrentStyle;
         var missingCount = 0;
-        foreach (var item in store.List())
+        var items = store.List();
+        _selectedIds.IntersectWith(items.Select(item => item.Id));
+        if (selectRequested && selectId is not null && items.Any(item => item.Id == selectId)) _selectedIds.Add(selectId);
+        foreach (var item in items)
         {
             var missing = MissingFieldChecker.Check(item, style);
             if (missing.Count > 0)
@@ -139,12 +164,11 @@ public partial class MainWindow : Window
 
         var total = store.Count();
         SummaryText.Text = $"文献 {total} 条，其中 {missingCount} 条在当前版式下有缺项";
-        ReferenceList.SelectedItem = _rows.FirstOrDefault(row => row.Id == selectId) ?? _rows.FirstOrDefault();
-        foreach (var row in _rows.Where(row => selectedIds.Contains(row.Id)))
+        foreach (var row in _rows.Where(row => _selectedIds.Contains(row.Id)))
             if (!ReferenceList.SelectedItems.Contains(row)) ReferenceList.SelectedItems.Add(row);
         _loading = false;
         UpdateSelectionPreview();
-        if (ReferenceList.SelectedItem is ReferenceRow selected)
+        if ((_rows.FirstOrDefault(row => row.Id == selectId) ?? ReferenceList.SelectedItem as ReferenceRow ?? _rows.FirstOrDefault()) is ReferenceRow selected)
             Show(selected.Id);
         else
             ClearForm();
@@ -333,6 +357,8 @@ public partial class MainWindow : Window
     {
         if (_loading)
             return;
+        foreach (ReferenceRow row in e.RemovedItems) _selectedIds.Remove(row.Id);
+        foreach (ReferenceRow row in e.AddedItems) _selectedIds.Add(row.Id);
         UpdateSelectionPreview();
         var next = (ReferenceList.SelectedItem as ReferenceRow)?.Id;
         if (next == _shownId)
@@ -520,9 +546,12 @@ public partial class MainWindow : Window
         SaveShown();
         _shownId = null;
         _recentIds.Clear();
+        _loading = true;
+        _selectedIds.Clear();
         ReferenceList.SelectedItems.Clear();
         _session.UseLibrary(store, path);
-        Reload(store.List().FirstOrDefault()?.Id);
+        _loading = false;
+        Reload(store.List().FirstOrDefault()?.Id, selectRequested: true);
     }
 
     private static string ValidateLibraryPath(string path)
@@ -558,18 +587,18 @@ public partial class MainWindow : Window
             Title = "未命名",
         };
         store.Save(item);
-        Reload(item.Id);
+        Reload(item.Id, selectRequested: true);
     }
 
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
-        if (_session.Store is not LibraryStore store || _shownId is null)
+        if (_session.Store is not LibraryStore store || SelectedIds.Count == 0)
         {
             if (_session.Store is null)
                 MessageBox.Show("请先新建或打开一个文献库。", "AcNote");
             return;
         }
-        if (MessageBox.Show($"删除选中的 {SelectedIds.Count} 条文献？", "AcNote", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK)
+        if (MessageBox.Show($"将选中的 {SelectedIds.Count} 条文献移至回收站？包含当前搜索未显示的已选文献。\n可以从回收站恢复；已插入文档的引用在恢复前将无法更新。", "AcNote", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK)
             return;
         var ids = SelectedIds;
         _shownId = null;
@@ -630,17 +659,13 @@ public partial class MainWindow : Window
                     _session.UseLibrary(new LibraryStore(temporary), temporary);
                 }
                 var store = _session.Store!;
+                var importSession = new LibraryImportSession(store);
                 foreach (var item in imported.Items)
                 {
-                    var existing = store.FindBySource(item.SourceKey);
-                    if (existing is null) { item.Id = Guid.NewGuid().ToString("N"); added++; fileAdded++; }
-                    else
-                    {
-                        item.Id = existing.Id;
-                        foreach (var pair in existing.Extra) item.Extra.TryAdd(pair.Key, pair.Value);
-                        updated++; fileUpdated++;
-                    }
-                    store.Save(item); _recentIds.Add(item.Id);
+                    var result = importSession.Import(item);
+                    if (result.Added) { added++; fileAdded++; }
+                    else { updated++; fileUpdated++; }
+                    _recentIds.Add(result.Item.Id);
                 }
                 files.Add(new(path, fileAdded, fileUpdated, fileWarnings, null));
             }
@@ -654,7 +679,7 @@ public partial class MainWindow : Window
         _shownId = null;
         _filterMode = "all"; AllReferences.IsChecked = true; FilterBox.Clear();
         Reload(_recentIds.FirstOrDefault());
-        SummaryText.Text = $"导入 {added} 条，更新 {updated} 条；当前库 {_session.Store?.Count() ?? 0} 条";
+        SummaryText.Text = $"新增 {added} 条，复用已有文献 {updated} 条（保留已填写字段、补充缺项）；当前库 {_session.Store?.Count() ?? 0} 条";
         if (showWarnings && warnings.Count > 0)
         {
             SummaryText.Text += $"；{warnings.Count} 项提示";
@@ -697,12 +722,18 @@ public partial class MainWindow : Window
 
     private void SelectAllReferences_Click(object sender, RoutedEventArgs e) => ReferenceList.SelectAll();
 
-    private void DeselectAllReferences_Click(object sender, RoutedEventArgs e) => ReferenceList.UnselectAll();
+    private void DeselectAllReferences_Click(object sender, RoutedEventArgs e)
+    {
+        _selectedIds.Clear();
+        ReferenceList.UnselectAll();
+        UpdateSelectionPreview();
+    }
 
     private void UpdateSelectionPreview()
     {
         if (SelectionText is null) return;
-        SelectionText.Text = $"已选择 {SelectedIds.Count} 条 · Ctrl / Shift 多选";
+        var hidden = _selectedIds.Count - _rows.Count(row => _selectedIds.Contains(row.Id));
+        SelectionText.Text = $"已选择 {_selectedIds.Count} 条" + (hidden > 0 ? $"（其中 {hidden} 条在当前筛选外）" : "") + " · 搜索后保留选择 · Ctrl / Shift 多选";
         if (_session.Store is null) return;
         var selected = SelectedIds.Select(id =>
         {

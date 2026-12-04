@@ -115,11 +115,28 @@ public static class CitationDocument
     }
 
     public static void BindLibrary(object document, string path)
+        => BindLibraryCore(document, path, null);
+
+    // A user can repair a broken citation using Edit Citation even when the
+    // transferred library lacks that selected record. All other IDs must match.
+    public static void BindLibraryForSelectedCitation(object document, string path, object selection)
+        => BindLibraryCore(document, path, (string)SelectedControl(selection).ID);
+
+    private static void BindLibraryCore(object document, string path, string? excludeControl)
     {
         dynamic doc = document;
         var existing = GetLibraryPath(document);
         if (!string.IsNullOrEmpty(existing) && !string.Equals(Path.GetFullPath(existing), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("此文档绑定了另一份文献库，请先打开：" + existing);
+        {
+            if (!File.Exists(path)) throw new FileNotFoundException("找不到所选文献库。", path);
+            var records = new LibraryStore(path).List().ToDictionary(item => item.Id);
+            var cited = CitationLocations(document, excludeControl);
+            if (cited.Count == 0 && excludeControl is null)
+                throw new InvalidOperationException("此文档绑定了另一份文献库，请先打开：" + existing);
+            // File paths change when a manuscript is transferred to another PC.
+            // Only rebind after every citation ID is verified in the candidate.
+            ThrowIfMissing(cited, id => records.GetValueOrDefault(id));
+        }
         try { doc.Variables[LibraryVariable].Value = Path.GetFullPath(path); }
         catch { doc.Variables.Add(LibraryVariable, Path.GetFullPath(path)); }
     }
@@ -128,6 +145,21 @@ public static class CitationDocument
     {
         try { dynamic doc = document; return (string)doc.Variables[LibraryVariable].Value; }
         catch { return ""; }
+    }
+
+    public static string ReferenceHealthReport(object document, LibraryStore store)
+    {
+        var locations = CitationLocations(document);
+        var records = store.List().Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+        var missing = locations.Where(pair => !records.Contains(pair.Key)).ToList();
+        var deleted = store.ListDeleted().Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+        if (locations.Count == 0) return "文档中未发现可读取的 AcNote 引用。";
+        if (missing.Count == 0) return $"检查完成：文中引用的 {locations.Count} 条文献均在当前库中，未发现缺失记录。\n若文献库移动过位置，点击更新引用即可核对并重新关联。";
+        return $"文中引用了 {locations.Count} 条文献，当前库缺少其中 {missing.Count} 条。正文未修改。\n\n"
+            + string.Join("\n\n", missing.Take(30).Select(pair => $"引用 {pair.Value}\n记录 ID：{pair.Key}\n"
+                + (deleted.Contains(pair.Key) ? "可从 AcNote 主程序的「回收站」恢复，恢复后更新引用。" : "当前库及回收站均无此记录。请恢复原库/备份，或选中此处引用，点击插件「编辑引用」重新选择文献。")))
+            + (missing.Count > 30 ? "\n\n其余缺失记录已省略。" : "")
+            + "\n\n也请确认打开的是配套文献库；重新导入同名文献不能恢复旧引用 ID。";
     }
 
     public static List<string> SelectionIds(object selection)
@@ -325,6 +357,7 @@ public static class CitationDocument
     public static void Refresh(object document, ResolvedStyle style, Func<string, ReferenceItem?> lookup, Action<string, int>? progress = null)
     {
         dynamic wordDocument = document;
+        ValidateReferences(document, [], lookup);
         var typography = GetTypography(document);
         var citationFormat = DocumentTypography.Resolve(style.CitationFormat, typography.Citation);
         var bibliographyFormat = DocumentTypography.Resolve(style.BibliographyFormat, typography.Bibliography);
@@ -750,17 +783,39 @@ public static class CitationDocument
 
     private static void ValidateReferences(dynamic document, IReadOnlyList<string> ids, Func<string, ReferenceItem?> lookup, string? excludeControl = null)
     {
-        var all = new HashSet<string>(ids);
-        for (var i = 1; i <= (int)document.ContentControls.Count; i++)
+        var locations = CitationLocations((object)document, excludeControl);
+        foreach (var id in ids) locations.TryAdd(id, "待插入引用");
+        ThrowIfMissing(locations, lookup);
+    }
+
+    private static Dictionary<string, string> CitationLocations(object document, string? excludeControl = null)
+    {
+        dynamic doc = document;
+        var locations = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var i = 1; i <= (int)doc.ContentControls.Count; i++)
         {
-            dynamic control = document.ContentControls[i];
+            dynamic control = doc.ContentControls[i];
             if ((string)control.ID == excludeControl) continue;
             var tag = (string)(control.Tag ?? "");
-            if (IsCitationTag(tag) && !(bool)control.ShowingPlaceholderText && !string.IsNullOrWhiteSpace((string)control.Range.Text) && !EditedCitation(document, control))
-                all.UnionWith(ReadTag(tag).Ids);
+            if (IsCitationTag(tag) && !(bool)control.ShowingPlaceholderText && !string.IsNullOrWhiteSpace((string)control.Range.Text) && !EditedCitation(doc, control))
+                foreach (var id in ReadTag(tag).Ids)
+                {
+                    var text = ((string)control.Range.Text).Replace('\r', ' ').Replace('\n', ' ');
+                    if (text.Length > 120) text = text[..120] + "…";
+                    locations.TryAdd(id, text);
+                }
         }
-        foreach (var id in all)
-            if (lookup(id) is null) throw new InvalidOperationException("找不到引用文献，未修改文档：" + id);
+        return locations;
+    }
+
+    private static void ThrowIfMissing(Dictionary<string, string> locations, Func<string, ReferenceItem?> lookup)
+    {
+        var missing = locations.Where(pair => lookup(pair.Key) is null).ToList();
+        if (missing.Count == 0) return;
+        throw new InvalidOperationException($"当前文献库缺少 {missing.Count} 条文中引用记录，未修改正文或文献列表。\n"
+            + string.Join("\n", missing.Take(12).Select(pair => $"引用 {pair.Value}；记录 ID：{pair.Key}"))
+            + (missing.Count > 12 ? "\n其余缺失记录已省略。" : "")
+            + "\n请先点击「检查文档引用」，并到 AcNote「回收站」检查能否恢复。也可打开完整的原库/备份，或选中缺失引用后用插件「编辑引用」重新选择文献。转移文献库前请先关闭 AcNote，或连同 -wal 文件一起复制。重新导入同名文献不能恢复旧引用 ID。");
     }
 
     private static void ApplyInlineStyles(object range, IReadOnlyList<FormattedTextSpan> spans)

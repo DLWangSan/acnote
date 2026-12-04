@@ -38,6 +38,8 @@ When deciding whether a claim needs a citation or which source supports it, expl
 
 ## Apply and check
 
+To replace an existing or missing-record citation, inspect `get_word_context` and its `citationIds`, verify the new records with `get_references`, then call `replace_citation` with those exact `expectedIds` and the verified replacement `ids`. Use only when the user explicitly requested that replacement. A mismatch stops without editing prose.
+
 Insert with stable IDs returned by AcNote. After multiple insertions, call `update_citations` once to normalize numbering, author-year disambiguation, and the bibliography. Then call `get_word_context` around important changed locations when practical and summarize the inserted sources, target anchors, missing metadata, and unresolved ambiguity.
 
 AcNote citations are managed Word controls. Do not convert them to plain text, manually type citation numbers, or manually edit the generated bibliography.

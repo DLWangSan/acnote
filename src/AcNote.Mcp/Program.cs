@@ -96,6 +96,7 @@ internal static class McpHost
         "get_word_context" => new { cmd = "ai-word-context", radius = IntArg(args, "radius", 500) },
         "insert_citation" => new { cmd = "ai-insert-citation", ids = StringArrayArg(args, "ids"), form = StringArg(args, "form", "parenthetical"), placement = StringArg(args, "placement", "selection"), anchor = StringArg(args, "anchor"), occurrence = IntArg(args, "occurrence", 0) },
         "update_citations" => new { cmd = "ai-update-citations" },
+        "replace_citation" => new { cmd = "ai-replace-citation", ids = StringArrayArg(args, "ids"), expectedIds = StringArrayArg(args, "expectedIds") },
         _ => throw new McpException(-32602, "Unknown tool: " + name),
     };
 
@@ -130,6 +131,7 @@ internal static class McpHost
         Tool("get_word_context", "Inspect the active Word document and current selection, including nearby text and AcNote binding. Use before choosing an insertion position.", new { type = "object", properties = new { radius = new { type = "integer", minimum = 100, maximum = 2000, @default = 500 } }, additionalProperties = false }, true),
         Tool("insert_citation", "Insert an AcNote citation without replacing prose. Use placement selection for the current cursor, or before/after with an exact anchor. Ambiguous anchors are rejected unless occurrence is explicitly supplied.", new { type = "object", properties = new { ids = new { type = "array", items = new { type = "string" }, minItems = 1, maxItems = 20 }, form = new { type = "string", @enum = new[] { "parenthetical", "narrative" }, @default = "parenthetical" }, placement = new { type = "string", @enum = new[] { "selection", "before", "after" }, @default = "selection" }, anchor = new { type = "string", description = "Exact Word text used only with before/after." }, occurrence = new { type = "integer", minimum = 0, description = "1-based anchor occurrence. Leave 0 to require a unique anchor." } }, required = new[] { "ids" }, additionalProperties = false }, false),
         Tool("update_citations", "Refresh all AcNote citations and the bibliography in the active Word document using its bound library and style.", new { type = "object", properties = new { }, additionalProperties = false }, false),
+        Tool("replace_citation", "Replace only the selected AcNote citation, including a missing-record citation. Read get_word_context and get_references first. expectedIds must match the selected citation IDs exactly; prose is never replaced.", new { type = "object", properties = new { ids = new { type = "array", items = new { type = "string" }, minItems = 1, maxItems = 20 }, expectedIds = new { type = "array", items = new { type = "string" }, minItems = 1 } }, required = new[] { "ids", "expectedIds" }, additionalProperties = false }, false),
     ];
 
     private static object Tool(string name, string description, object inputSchema, bool readOnly) => new { name, title = name.Replace('_', ' '), description, inputSchema, annotations = new { readOnlyHint = readOnly, destructiveHint = false, openWorldHint = false } };

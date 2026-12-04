@@ -7,6 +7,77 @@ namespace AcNote.Core.Tests;
 public class DocumentRefreshTests
 {
     [Fact]
+    public void HealthCheckExplainsHowToRecoverDeletedReference()
+    {
+        var root = Directory.CreateTempSubdirectory("acnote-health-").FullName;
+        try
+        {
+            var store = new LibraryStore(Path.Combine(root, "copy.acnote")); store.Save(Paper("a", "Alpha"));
+            var doc = new TestDocument(); var cite = doc.ContentControls.Add(CitationDocument.BuildTag("p", ["a"]), 0); cite.Range.Text = "[24]";
+            store.Delete("a");
+            var report = CitationDocument.ReferenceHealthReport(doc, store);
+            Assert.Contains("[24]", report); Assert.Contains("回收站", report); Assert.Contains("可从", report);
+            store.Restore("a"); CitationDocument.Refresh(doc, new(), store.Find);
+            Assert.Contains("未发现缺失", CitationDocument.ReferenceHealthReport(doc, store));
+        }
+        finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void EditingSelectedMissingCitationAllowsRebindingButChecksOtherCitations()
+    {
+        var root = Directory.CreateTempSubdirectory("acnote-repair-").FullName;
+        try
+        {
+            var path = Path.Combine(root, "copy.acnote"); var store = new LibraryStore(path); store.Save(Paper("a", "Alpha"));
+            var doc = new TestDocument(); doc.Variables.Add(CitationDocument.LibraryVariable, "old.acnote");
+            var broken = doc.ContentControls.Add(CitationDocument.BuildTag("p", ["missing"]), 0);
+            var another = doc.ContentControls.Add(CitationDocument.BuildTag("p", ["also-missing"]), 20);
+            var selection = new TestSelection { ParentContentControl = broken };
+            Assert.Throws<InvalidOperationException>(() => CitationDocument.BindLibraryForSelectedCitation(doc, path, selection));
+            another.Tag = CitationDocument.BuildTag("p", ["a"]);
+            CitationDocument.BindLibraryForSelectedCitation(doc, path, selection);
+            CitationDocument.ReplaceSelectedAndRefresh(doc, selection, ["a"], "parenthetical", new(), store.Find);
+            Assert.Equal(path, CitationDocument.GetLibraryPath(doc));
+            Assert.Equal(new[] { "a" }, CitationDocument.ReadTag(broken.Tag).Ids);
+        }
+        finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void TransferredDocumentCanBindToVerifiedCopyOfLibrary()
+    {
+        var root = Directory.CreateTempSubdirectory("acnote-rebind-").FullName;
+        try
+        {
+            var path = Path.Combine(root, "copy.acnote");
+            var store = new LibraryStore(path); var item = Paper("a", "Alpha"); store.Save(item);
+            var doc = new TestDocument(); doc.Variables.Add(CitationDocument.LibraryVariable, Path.Combine(root, "old-pc.acnote"));
+            doc.ContentControls.Add(CitationDocument.BuildTag("p", ["a"]), 0);
+            CitationDocument.BindLibrary(doc, path);
+            Assert.Equal(path, CitationDocument.GetLibraryPath(doc));
+        }
+        finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void IncompleteLibraryReportsVisibleCitationAndLeavesBindingAndTextAlone()
+    {
+        var root = Directory.CreateTempSubdirectory("acnote-missing-").FullName;
+        try
+        {
+            var path = Path.Combine(root, "incomplete.acnote"); _ = new LibraryStore(path);
+            var doc = new TestDocument(); doc.Variables.Add(CitationDocument.LibraryVariable, "old.acnote");
+            var cite = doc.ContentControls.Add(CitationDocument.BuildTag("p", ["missing"]), 0); cite.Range.Text = "[24]";
+            var ex = Assert.Throws<InvalidOperationException>(() => CitationDocument.BindLibrary(doc, path));
+            Assert.Contains("[24]", ex.Message); Assert.Contains("missing", ex.Message);
+            Assert.Equal("old.acnote", CitationDocument.GetLibraryPath(doc)); Assert.Equal("[24]", cite.Range.Text);
+            var refresh = Assert.Throws<InvalidOperationException>(() => CitationDocument.Refresh(doc, new(), _ => null));
+            Assert.Contains("[24]", refresh.Message); Assert.Equal("[24]", cite.Range.Text);
+        }
+        finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(root, true); }
+    }
+    [Fact]
     public void RefreshSharesYearLabelsAndAppliesOnlyBibliographyParagraphs()
     {
         var a = Paper("a", "Alpha"); var b = Paper("b", "Beta");

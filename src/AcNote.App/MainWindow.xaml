@@ -40,6 +40,7 @@
       <RadioButton x:Name="AllReferences" Content="全部文献" Tag="all" GroupName="library" IsChecked="True" Click="FilterMode_Click" Style="{StaticResource NavigationItem}"/>
       <RadioButton Content="待补全" Tag="missing" GroupName="library" Click="FilterMode_Click" Style="{StaticResource NavigationItem}"/>
       <RadioButton Content="本次导入" Tag="recent" GroupName="library" Click="FilterMode_Click" Style="{StaticResource NavigationItem}"/>
+      <Button Content="回收站 / 恢复文献" Click="ReferenceTrash_Click" Margin="0,12,0,0"/>
       <TextBlock Text="选择文献后，可直接&#10;插入 Word。&#10;&#10;按住 Ctrl 或 Shift&#10;可选择多条文献。" Foreground="#8190A1" Margin="10,28,0,0" LineHeight="23"/>
      </StackPanel>
     </DockPanel>
@@ -50,6 +51,7 @@
       <Button Content="＋ 新建文献" Click="New_Click"/>
       <Button Content="插入选中文献" Click="InsertWord_Click" Style="{StaticResource AccentButton}"/>
       <Button Content="更新引用" Click="UpdateWord_Click"/>
+      <Button Content="检查文档引用" Click="CheckDocumentReferences_Click"/>
       <ComboBox x:Name="InsertFormCombo" Width="132" Margin="4,0,0,0" SelectedIndex="0">
        <ComboBoxItem Content="（作者，年）" Tag="parenthetical"/><ComboBoxItem Content="作者（年）" Tag="narrative"/>
       </ComboBox>
@@ -71,7 +73,7 @@
       <TextBox x:Name="FilterBox" DockPanel.Dock="Top" ToolTip="搜索题名、作者或刊名" TextChanged="FilterBox_TextChanged"/>
       <WrapPanel DockPanel.Dock="Top" Margin="0,6,0,8">
        <Button Content="全选" Click="SelectAllReferences_Click" ToolTip="选中当前筛选显示的全部文献"/>
-       <Button Content="取消全选" Click="DeselectAllReferences_Click" ToolTip="取消当前文献列表的全部选择"/>
+       <Button Content="取消全选" Click="DeselectAllReferences_Click" ToolTip="取消所有已选文献，包括当前搜索未显示的文献"/>
       </WrapPanel>
       <TextBlock x:Name="SelectionText" DockPanel.Dock="Bottom" Text="选择文献" Foreground="#718096" Margin="0,12,0,0"/>
       <DataGrid x:Name="ReferenceList" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow" CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#EEF2F6" BorderThickness="0" Background="White" RowHeight="48" SelectionChanged="ReferenceList_SelectionChanged" PreviewMouseLeftButtonDown="ReferenceList_PreviewMouseLeftButtonDown">

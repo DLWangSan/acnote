@@ -43,6 +43,7 @@ public sealed class Connect : IDTExtensibility2, IRibbonExtensibility
                 </group>
                 <group id="grpBibliography" label="参考文献">
                   <button id="btnUpdate" label="更新引用和列表" size="large" imageMso="Refresh" supertip="按文中首次出现顺序重新编号，同时更新参考文献列表。" onAction="OnUpdateCitations"/>
+                  <button id="btnCheckReferences" label="检查文档引用" imageMso="SourceManager" onAction="OnCheckReferences"/>
                   <dropDown id="ddStyle" label="版式" showLabel="true" sizeString="GB/T 7714-2015 顺序编码制" getItemCount="StyleCount" getItemLabel="StyleLabel" getSelectedItemIndex="StyleSelected" onAction="StyleChosen"/>
                   <button id="btnEditStyle" label="字体、段落与版式" imageMso="StyleInspector" onAction="OnEditStyle"/>
                 </group>
@@ -150,7 +151,7 @@ public sealed class Connect : IDTExtensibility2, IRibbonExtensibility
             return;
         var ids = picked.GetProperty("ids").EnumerateArray().Select(item => item.GetString() ?? "").Where(id => id.Length > 0).ToList();
         var style = ResolveStyle(document, picked);
-        CitationDocument.BindLibrary(document, picked.GetProperty("libraryPath").GetString()!);
+        CitationDocument.BindLibraryForSelectedCitation(document, picked.GetProperty("libraryPath").GetString()!, selection);
         CitationDocument.ReplaceSelectedAndRefresh(document, selection, ids, FormOf(picked), style, LookupFor(document));
     });
 
@@ -165,6 +166,16 @@ public sealed class Connect : IDTExtensibility2, IRibbonExtensibility
     {
         var (document, selection) = Active();
         CitationDocument.RemoveSelectedAndRefresh(document, selection, ResolveStyle(document, null), LookupFor(document));
+    });
+
+    public void OnCheckReferences(object control) => Guard(() =>
+    {
+        var (document, _) = Active();
+        var path = WorkspaceSettings.LibraryPath;
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) path = CitationDocument.GetLibraryPath(document);
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            throw new InvalidOperationException("找不到文档绑定的文献库，请先在 AcNote 主程序打开配套 .acnote 文献库，再检查。\n原路径：" + CitationDocument.GetLibraryPath(document));
+        Dialogs.Info("检查文献库：" + path + "\n\n" + CitationDocument.ReferenceHealthReport(document, new LibraryStore(path)));
     });
 
     public void OnOpenApp(object control) => Guard(() => Ask("{\"cmd\":\"activate\"}"));
@@ -235,12 +246,11 @@ public sealed class Connect : IDTExtensibility2, IRibbonExtensibility
         }
         var store = new LibraryStore(libraryPath);
         var ids = new Dictionary<string, string>(StringComparer.Ordinal);
+        var importSession = new LibraryImportSession(store);
         foreach (var item in imported.Items)
         {
             var key = item.SourceKey[(item.SourceKey.IndexOf(':') + 1)..];
-            if (store.FindBySource(item.SourceKey) is { } existing) { ids[key] = existing.Id; continue; }
-            store.Save(item);
-            ids[key] = item.Id;
+            ids[key] = importSession.Import(item).Item.Id;
         }
         // Word's Document object has no SaveCopyAs method (that method belongs to
         // Excel workbooks). Save the current document first, then copy its on-disk
@@ -613,7 +623,15 @@ public sealed class Connect : IDTExtensibility2, IRibbonExtensibility
     private static Func<string, ReferenceItem?> LookupFor(object document)
     {
         var path = CitationDocument.GetLibraryPath(document);
-        if (string.IsNullOrWhiteSpace(path)) path = WorkspaceSettings.LibraryPath;
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            var candidate = WorkspaceSettings.LibraryPath;
+            if (!string.IsNullOrWhiteSpace(candidate) && File.Exists(candidate))
+            {
+                CitationDocument.BindLibrary(document, candidate);
+                path = candidate;
+            }
+        }
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             throw new InvalidOperationException("请先在 AcNote 里打开一个文献库。");
         var records = new LibraryStore(path).List().ToDictionary(item => item.Id);
@@ -811,6 +829,9 @@ public interface IDTExtensibility2
 
     [DispId(28)]
     void OnConvertEndNoteCopy(object control);
+
+    [DispId(29)]
+    void OnCheckReferences(object control);
 
     [DispId(17)]
     void OnEditStyle(object control);
