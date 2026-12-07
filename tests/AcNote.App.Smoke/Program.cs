@@ -6,9 +6,10 @@ using AcNote.App;
 using AcNote.Core;
 internal static class Program
 {
- [STAThread] static void Main()
+ [STAThread] static void Main(string[] args)
  {
   var app = new App(); app.InitializeComponent();
+  if (args.Contains("--word-anchors")) { WordAnchorChecks.Run(); app.Shutdown(); return; }
   var folder = Path.Combine(Path.GetTempPath(), "acnote-selection-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder);
   var store = new LibraryStore(Path.Combine(folder, "test.acnote"));
   foreach (var (id,title) in new[]{("a","alpha"),("b","beta"),("c","gamma")}) store.Save(new ReferenceItem { Id=id, Title=title, Year="2024" });

@@ -308,23 +308,27 @@ public sealed class ControlServer : IDisposable
     private string AiWordContext(int radius)
     {
         dynamic app = RequireWord();
-        dynamic document = app.ActiveDocument;
-        dynamic selection = app.Selection;
+        object wordDocument = ActiveDocument((object)app);
+        dynamic document = wordDocument;
+        object? selection = TrySelection((object)app);
         radius = Math.Clamp(radius, 100, 2000);
-        var start = (int)selection.Range.Start;
-        var end = (int)selection.Range.End;
-        var contentEnd = Math.Max(0, (int)document.Content.End - 1);
-        var contextStart = Math.Max(0, start - radius);
-        var contextEnd = Math.Min(contentEnd, end + radius);
+        var contentStart = (int)document.Content.Start;
+        var contentEnd = Math.Max(contentStart, (int)document.Content.End - 1);
+        var selectedRange = SelectionRange(wordDocument, selection);
+        dynamic range = selectedRange ?? document.Range(contentStart, contentStart);
+        var start = Math.Clamp((int)range.Start, contentStart, contentEnd);
+        var end = Math.Clamp((int)range.End, start, contentEnd);
+        var contextStart = Math.Max(contentStart, start - radius);
+        var contextEnd = (int)Math.Min(contentEnd, (long)end + radius);
         dynamic context = document.Range(contextStart, contextEnd);
         return JsonSerializer.Serialize(new
         {
             ok = true,
             document = new { name = (string)document.Name, path = (string)document.FullName },
-            selection = new { start, end, text = CleanWordText((string)selection.Range.Text) },
-            context = new { start = contextStart, end = contextEnd, text = CleanWordText((string)context.Text) },
+            selection = new { available = selectedRange is not null, start, end, text = selectedRange is null ? "" : CleanWordText(WordAnchors.VisibleText(selectedRange)) },
+            context = new { start = contextStart, end = contextEnd, text = CleanWordText(WordAnchors.VisibleText((object)context)) },
             boundLibraryPath = CitationDocument.GetLibraryPath(document),
-            citationIds = CitationDocument.SelectionIsCitation((object)selection) ? CitationDocument.SelectionIds((object)selection) : new List<string>(),
+            citationIds = selectedRange is not null && CitationDocument.SelectionIsCitation(selection!) ? CitationDocument.SelectionIds(selection!) : new List<string>(),
             styleId = CitationDocument.GetStyleId(document),
         });
     }
@@ -338,29 +342,36 @@ public sealed class ControlServer : IDisposable
         if (placement is not ("selection" or "before" or "after")) return Fail("placement 只能是 selection、before 或 after。");
 
         dynamic app = RequireWord();
-        dynamic document = app.ActiveDocument;
-        dynamic selection = app.Selection;
+        object wordDocument = ActiveDocument((object)app);
+        dynamic document = wordDocument;
+        object insertionSelection;
         if (placement != "selection")
         {
             if (string.IsNullOrEmpty(anchor)) return Fail("按正文定位时必须提供 anchor。");
-            var positions = ExactMatches((string)document.Content.Text, anchor);
+            var positions = WordAnchors.Find(wordDocument, anchor);
             if (positions.Count == 0) return Fail("当前 Word 文档中没有找到完全一致的 anchor。");
             if (occurrence == 0 && positions.Count != 1) return Fail($"anchor 在文档中出现 {positions.Count} 次；请提供 occurrence 明确指定第几处。");
             var selectedOccurrence = occurrence == 0 ? 1 : occurrence;
             if (selectedOccurrence < 1 || selectedOccurrence > positions.Count) return Fail("occurrence 超出 anchor 出现次数。");
-            var position = positions[selectedOccurrence - 1] + (placement == "after" ? anchor.Length : 0);
-            selection.SetRange(position, position);
+            var match = positions[selectedOccurrence - 1];
+            var position = placement == "after" ? match.End : match.Start;
+            insertionSelection = new WordRangeSelection((object)document.Range(position, position));
         }
-        else if ((int)selection.Range.Start != (int)selection.Range.End)
+        else
         {
-            return Fail("为避免覆盖正文，请把 Word 选择折叠为光标，或使用 before/after + anchor 定位。");
+            var selection = TrySelection((object)app);
+            var selectedRange = SelectionRange(wordDocument, selection);
+            if (selectedRange is null) return Fail("Word 当前没有可用的正文光标；请在正文点击放置光标，或使用 before/after + anchor 定位。");
+            dynamic range = selectedRange;
+            if ((int)range.Start != (int)range.End)
+                return Fail("为避免覆盖正文，请把 Word 选择折叠为光标，或使用 before/after + anchor 定位。");
+            insertionSelection = selection!;
         }
 
-        object wordDocument = document;
         var styleId = CitationDocument.GetStyleId(wordDocument);
         var style = _session.Catalog.Get(string.IsNullOrWhiteSpace(styleId) ? _session.StyleId : styleId);
         CitationDocument.BindLibrary(wordDocument, _session.LibraryPath!);
-        CitationDocument.InsertAndRefresh(wordDocument, (object)selection, ids, form, style, store.Find);
+        CitationDocument.InsertAndRefresh(wordDocument, insertionSelection, ids, form, style, store.Find);
         return JsonSerializer.Serialize(new { ok = true, insertedIds = ids, form, placement, document = (string)document.Name });
     }
 
@@ -405,18 +416,28 @@ public sealed class ControlServer : IDisposable
         string.Join(' ', item.Extra.Select(pair => $"{pair.Key} {pair.Value}")),
     });
 
-    private static List<int> ExactMatches(string text, string value)
+    private static object ActiveDocument(object application)
     {
-        var result = new List<int>();
-        var start = 0;
-        while (start <= text.Length - value.Length)
+        try { return ((dynamic)application).ActiveDocument ?? throw new InvalidOperationException(); }
+        catch { throw new InvalidOperationException("Word 尚无活动文档，请先新建或打开文档。"); }
+    }
+
+    private static object? TrySelection(object application)
+    {
+        try { return ((dynamic)application).Selection; }
+        catch { return null; }
+    }
+
+    private static object? SelectionRange(object document, object? selection)
+    {
+        if (selection is null) return null;
+        try
         {
-            var index = text.IndexOf(value, start, StringComparison.Ordinal);
-            if (index < 0) break;
-            result.Add(index);
-            start = index + Math.Max(1, value.Length);
+            dynamic range = ((dynamic)selection).Range;
+            if (range is null || !(bool)range.InStory(((dynamic)document).Content)) return null;
+            return range;
         }
-        return result;
+        catch { return null; }
     }
 
     private static string CleanWordText(string value) => value.Replace('\r', '\n').Replace("\a", "");

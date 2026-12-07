@@ -28,9 +28,19 @@ When the user explicitly asks to correct or enrich library metadata, use `update
 
 Call `get_word_context` before inserting.
 
+The returned `start`/`end` values are Word-native coordinates, not indices into
+`context.text`. Never add string lengths or reuse these coordinates for later
+insertions. Fields and content controls make visible text lengths differ from
+Word positions. Each `before`/`after` call locates its anchor afresh in Word.
+
+If `selection.available` is false, there is no usable main-document caret.
+Use an exact `before`/`after` anchor instead, or ask the user to place the caret.
+An empty selection text alone does not mean that the caret is unavailable.
+
 - Use `placement: selection` only when the user intentionally positioned a collapsed cursor and asked to insert there.
 - For a location described in prose, use a short exact excerpt from the document as `anchor`, then insert `before` or `after` it.
 - Prefer an anchor that occurs once. If the tool reports multiple matches, inspect more context and use `occurrence` only after identifying the intended occurrence.
+- Use short literal anchors (Word Find supports at most 255 search characters). The generated bibliography is excluded from anchor search. Prefer an excerpt within one paragraph.
 - Never select, replace, delete, or rewrite manuscript text merely to place a citation.
 - Use `narrative` only when the authors are grammatically part of the sentence. Otherwise use `parenthetical`.
 
