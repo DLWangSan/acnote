@@ -260,8 +260,8 @@ public class BibliographyTests
     public void StyleList_ShowsClassicsThenUniversities()
     {
         var names = StyleCatalog.Load(Path.Combine(AppContext.BaseDirectory, "styles")).All.Select(style => style.Name).ToList();
-        Assert.Equal(["GB/T 7714", "MDPI", "Author-Year"], names.Take(3));
-        Assert.Equal(["中山大学", "北京大学", "武汉科技大学博士论文（理工类）", "清华大学"], names.Skip(3).OrderBy(name => name, StringComparer.Ordinal));
+        Assert.Equal(["GB/T 7714", "MDPI", "Author-Year", "Elsevier - Harvard"], names.Take(4));
+        Assert.Equal(["中山大学", "北京大学", "武汉科技大学博士论文（理工类）", "清华大学"], names.Skip(4).OrderBy(name => name, StringComparer.Ordinal));
     }
 
     [Fact]

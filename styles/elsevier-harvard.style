@@ -1,0 +1,596 @@
+{
+  "id": "elsevier-harvard",
+  "name": "Elsevier - Harvard",
+  "version": "1.0",
+  "layout": "author-year",
+  "group": "classic",
+  "source": "https://www.elsevier.support/publishing/answer/how-should-i-prepare-the-references-in-my-manuscript",
+  "notes": "Elsevier author-date/Harvard（含题名）。半角括号与标点；文中一位作者用姓、两位用 and、三位起用 et al.；文末列全体作者、不编号、姓在前且名字缩写带点，DOI 有值时输出链接。刊名需在记录中填入期刊要求的缩写；页码范围保留原字段。edition 请填写完整的 fourth ed. 等版次文本；editors 请填写 Jones, B.S., Smith, R.Z. (Eds.) 等完整文本；accessed 按期刊要求填写。文末沿用当前引擎的全体作者字母顺序、年份升序；多篇并列引文保持选择顺序，尚未实现按作者自动重排、同作者年份折叠或缺作者时的题名替代；无年份请填写 n.d.。个别 Elsevier 期刊有独立要求，以该刊指南为准。0.1.24 及更早引擎会误删英文姓名缩写后的逗号，精确标点需使用包含修复的版本。",
+  "etAl": {
+    "minCount": 2147483647,
+    "useFirst": 1,
+    "zh": ", et al.",
+    "en": ", et al.",
+    "authorSeparator": ", ",
+    "familyInitialsSeparator": ", ",
+    "initialsSeparator": "",
+    "initialsUsePeriods": true
+  },
+  "citation": {
+    "etAl": {
+      "minCount": 3,
+      "useFirst": 1,
+      "zh": " et al.",
+      "en": " et al.",
+      "authorSeparatorZh": " and ",
+      "authorSeparatorEn": " and "
+    },
+    "punctuation": {
+      "openBracket": "(",
+      "closeBracket": ")",
+      "authorYearSeparator": ", ",
+      "narrativeSeparator": " ",
+      "entrySeparator": "; "
+    },
+    "format": {
+      "superscript": false
+    }
+  },
+  "bibliographyOptions": {
+    "languageOrder": "western-first",
+    "numberAuthorYear": false
+  },
+  "bibliographyFormat": {
+    "fontFamily": "Times New Roman",
+    "eastAsiaFontFamily": "宋体",
+    "fontSize": 10.5,
+    "superscript": false,
+    "hangingIndent": 21,
+    "lineSpacing": 1,
+    "spaceBefore": 0,
+    "spaceAfter": 0,
+    "alignment": "left"
+  },
+  "required": {
+    "article-journal": [
+      "author-or-editor",
+      "title",
+      "year",
+      "container-title",
+      "volume",
+      "page"
+    ],
+    "book": [
+      "author-or-editor",
+      "title",
+      "year",
+      "publisher"
+    ],
+    "translated-book": [
+      "author-or-editor",
+      "title",
+      "year",
+      "publisher"
+    ],
+    "proceedings": [
+      "author-or-editor",
+      "title",
+      "year",
+      "publisher"
+    ],
+    "chapter": [
+      "author-or-editor",
+      "title",
+      "year",
+      "container-title",
+      "page"
+    ],
+    "paper-conference": [
+      "author-or-editor",
+      "title",
+      "year",
+      "container-title",
+      "page"
+    ],
+    "thesis": [
+      "author-or-editor",
+      "title",
+      "year",
+      "publisher"
+    ],
+    "report": [
+      "author-or-editor",
+      "title",
+      "year",
+      "publisher"
+    ],
+    "standard": [
+      "author-or-editor",
+      "title",
+      "year",
+      "publisher"
+    ],
+    "patent": [
+      "author-or-editor",
+      "title",
+      "year",
+      "patent-number"
+    ],
+    "dataset": [
+      "author-or-editor",
+      "title",
+      "year",
+      "container-title"
+    ],
+    "preprint": [
+      "author-or-editor",
+      "title",
+      "year",
+      "container-title",
+      "archive-id"
+    ],
+    "webpage": [
+      "author-or-editor",
+      "title",
+      "year",
+      "url",
+      "accessed"
+    ],
+    "document": [
+      "author-or-editor",
+      "title",
+      "year"
+    ]
+  },
+  "templates": {
+    "article-journal": [
+      {
+        "field": "author-or-editor",
+        "suffix": ", "
+      },
+      {
+        "field": "year",
+        "suffix": ". "
+      },
+      {
+        "field": "title",
+        "suffix": ". "
+      },
+      {
+        "field": "container-title"
+      },
+      {
+        "field": "volume",
+        "prefix": " "
+      },
+      {
+        "field": "page",
+        "prefix": ", "
+      },
+      {
+        "literal": "."
+      },
+      {
+        "field": "doi-url",
+        "prefix": " "
+      }
+    ],
+    "book": [
+      {
+        "field": "author-or-editor",
+        "suffix": ", "
+      },
+      {
+        "field": "year",
+        "suffix": ". "
+      },
+      {
+        "field": "title"
+      },
+      {
+        "field": "edition",
+        "prefix": ", "
+      },
+      {
+        "literal": ". "
+      },
+      {
+        "field": "publisher"
+      },
+      {
+        "field": "publisher-place",
+        "prefix": ", "
+      },
+      {
+        "literal": "."
+      },
+      {
+        "field": "doi-url",
+        "prefix": " "
+      }
+    ],
+    "translated-book": [
+      {
+        "field": "author-or-editor",
+        "suffix": ", "
+      },
+      {
+        "field": "year",
+        "suffix": ". "
+      },
+      {
+        "field": "title"
+      },
+      {
+        "field": "edition",
+        "prefix": ", "
+      },
+      {
+        "literal": ". "
+      },
+      {
+        "field": "translator",
+        "suffix": " (Trans.). "
+      },
+      {
+        "field": "publisher"
+      },
+      {
+        "field": "publisher-place",
+        "prefix": ", "
+      },
+      {
+        "literal": "."
+      },
+      {
+        "field": "doi-url",
+        "prefix": " "
+      }
+    ],
+    "proceedings": [
+      {
+        "field": "author-or-editor",
+        "suffix": ", "
+      },
+      {
+        "field": "year",
+        "suffix": ". "
+      },
+      {
+        "field": "title"
+      },
+      {
+        "field": "edition",
+        "prefix": ", "
+      },
+      {
+        "literal": ". "
+      },
+      {
+        "field": "publisher"
+      },
+      {
+        "field": "publisher-place",
+        "prefix": ", "
+      },
+      {
+        "literal": "."
+      },
+      {
+        "field": "doi-url",
+        "prefix": " "
+      }
+    ],
+    "chapter": [
+      {
+        "field": "author-or-editor",
+        "suffix": ", "
+      },
+      {
+        "field": "year",
+        "suffix": ". "
+      },
+      {
+        "field": "title",
+        "suffix": ", in: "
+      },
+      {
+        "field": "editors",
+        "suffix": ", "
+      },
+      {
+        "field": "container-title",
+        "suffix": ". "
+      },
+      {
+        "field": "publisher"
+      },
+      {
+        "field": "publisher-place",
+        "prefix": ", "
+      },
+      {
+        "field": "page",
+        "prefix": ", pp. "
+      },
+      {
+        "literal": "."
+      },
+      {
+        "field": "doi-url",
+        "prefix": " "
+      }
+    ],
+    "paper-conference": [
+      {
+        "field": "author-or-editor",
+        "suffix": ", "
+      },
+      {
+        "field": "year",
+        "suffix": ". "
+      },
+      {
+        "field": "title",
+        "suffix": ", in: "
+      },
+      {
+        "field": "editors",
+        "suffix": ", "
+      },
+      {
+        "field": "container-title",
+        "suffix": ". "
+      },
+      {
+        "field": "publisher"
+      },
+      {
+        "field": "publisher-place",
+        "prefix": ", "
+      },
+      {
+        "field": "page",
+        "prefix": ", pp. "
+      },
+      {
+        "literal": "."
+      },
+      {
+        "field": "doi-url",
+        "prefix": " "
+      }
+    ],
+    "thesis": [
+      {
+        "field": "author-or-editor",
+        "suffix": ", "
+      },
+      {
+        "field": "year",
+        "suffix": ". "
+      },
+      {
+        "field": "title"
+      },
+      {
+        "field": "thesis-level",
+        "prefix": " (",
+        "suffix": ")"
+      },
+      {
+        "literal": ". "
+      },
+      {
+        "field": "publisher"
+      },
+      {
+        "field": "publisher-place",
+        "prefix": ", "
+      },
+      {
+        "literal": "."
+      },
+      {
+        "field": "doi-url",
+        "prefix": " "
+      }
+    ],
+    "report": [
+      {
+        "field": "author-or-editor",
+        "suffix": ", "
+      },
+      {
+        "field": "year",
+        "suffix": ". "
+      },
+      {
+        "field": "title"
+      },
+      {
+        "field": "report-number",
+        "prefix": " (Report No. ",
+        "suffix": ")"
+      },
+      {
+        "literal": ". "
+      },
+      {
+        "field": "publisher"
+      },
+      {
+        "field": "publisher-place",
+        "prefix": ", "
+      },
+      {
+        "literal": "."
+      },
+      {
+        "field": "doi-url",
+        "prefix": " "
+      }
+    ],
+    "standard": [
+      {
+        "field": "author-or-editor",
+        "suffix": ", "
+      },
+      {
+        "field": "year",
+        "suffix": ". "
+      },
+      {
+        "field": "title"
+      },
+      {
+        "field": "standard-number",
+        "prefix": " (",
+        "suffix": ")"
+      },
+      {
+        "literal": ". "
+      },
+      {
+        "field": "publisher"
+      },
+      {
+        "field": "publisher-place",
+        "prefix": ", "
+      },
+      {
+        "literal": "."
+      },
+      {
+        "field": "doi-url",
+        "prefix": " "
+      }
+    ],
+    "patent": [
+      {
+        "field": "author-or-editor",
+        "suffix": ", "
+      },
+      {
+        "field": "year",
+        "suffix": ". "
+      },
+      {
+        "field": "title",
+        "suffix": ". "
+      },
+      {
+        "field": "patent-number",
+        "suffix": "."
+      },
+      {
+        "field": "doi-url",
+        "prefix": " "
+      }
+    ],
+    "dataset": [
+      {
+        "literal": "[dataset] "
+      },
+      {
+        "field": "author-or-editor",
+        "suffix": ", "
+      },
+      {
+        "field": "year",
+        "suffix": ". "
+      },
+      {
+        "field": "title",
+        "suffix": ". "
+      },
+      {
+        "field": "container-title"
+      },
+      {
+        "field": "version",
+        "prefix": ", "
+      },
+      {
+        "literal": "."
+      },
+      {
+        "field": "doi-url",
+        "prefix": " "
+      }
+    ],
+    "preprint": [
+      {
+        "field": "author-or-editor",
+        "suffix": ", "
+      },
+      {
+        "field": "year",
+        "suffix": ". "
+      },
+      {
+        "field": "title",
+        "suffix": " (preprint). "
+      },
+      {
+        "field": "container-title"
+      },
+      {
+        "field": "archive-id",
+        "prefix": ", "
+      },
+      {
+        "literal": "."
+      },
+      {
+        "field": "doi-url",
+        "prefix": " "
+      }
+    ],
+    "webpage": [
+      {
+        "field": "author-or-editor",
+        "suffix": ", "
+      },
+      {
+        "field": "year",
+        "suffix": ". "
+      },
+      {
+        "field": "title",
+        "suffix": " [WWW Document]. "
+      },
+      {
+        "field": "url",
+        "prefix": "URL "
+      },
+      {
+        "field": "accessed",
+        "prefix": " (accessed ",
+        "suffix": ")."
+      }
+    ],
+    "document": [
+      {
+        "field": "author-or-editor",
+        "suffix": ", "
+      },
+      {
+        "field": "year",
+        "suffix": ". "
+      },
+      {
+        "field": "title",
+        "suffix": ". "
+      },
+      {
+        "field": "container-title",
+        "suffix": ". "
+      },
+      {
+        "field": "doi-url",
+        "prefix": " "
+      }
+    ]
+  }
+}

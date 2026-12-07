@@ -178,7 +178,9 @@ public static class BibliographyFormatter
             next = Regex.Replace(next, @"[ \t]{2,}", " ");
             next = Regex.Replace(next, @"\(\s*\)", "");
             next = Regex.Replace(next, @":\s*,", ",");
-            next = Regex.Replace(next, @"\.\s*,", ".");
+            // A period ending a name initial must keep the following comma:
+            // Smith, J., Jones, A.B., 2020. Other '. ,' sequences are redundant.
+            next = Regex.Replace(next, @"(?<!\b\p{L})\.\s*,", ".");
             next = Regex.Replace(next, @",\s*,", ",");
             next = Regex.Replace(next, @",\s*\.", ".");
             next = Regex.Replace(next, @"\.\s*\.", ".");

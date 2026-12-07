@@ -128,6 +128,7 @@ Classic styles appear first, followed by university styles:
 - `GB/T 7714` — numeric.
 - `MDPI` — numeric, including preprints.
 - `Author-Year` — author-year.
+- `Elsevier - Harvard` — author-date with titles, all bibliography authors and DOI links. The [standalone style and compatibility notes](docs/styles/elsevier-harvard.md) explain installation without reinstalling AcNote and the older engine's initials-punctuation limitation.
 - `中山大学`, `北京大学`, `清华大学` — based on the graduate-thesis sources recorded in each style file.
 - `武汉科技大学博士论文（理工类）` — based on the supplied WUST doctoral science/engineering template, with language-specific punctuation and multiple reference types. See the [verification notes](docs/styles/wust-doctoral-science.md).
 
