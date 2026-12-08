@@ -412,6 +412,12 @@ public partial class MainWindow : Window
 
     private void Choice_Changed(object sender, SelectionChangedEventArgs e) => UpdatePreview();
 
+    private void ClearSearch_Click(object sender, RoutedEventArgs e)
+    {
+        FilterBox.Clear();
+        FilterBox.Focus();
+    }
+
     private void FilterBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (!IsLoaded || _loading)

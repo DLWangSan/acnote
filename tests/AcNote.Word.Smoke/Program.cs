@@ -117,6 +117,24 @@ internal static class Program
             CitationDocument.Refresh(doc, numeric, schoolLookup);
             Check(!((string)schoolBib.Range.Text).Contains("参考文献"), "Switching style removes managed heading", (string)schoolBib.Range.Text);
 
+            var harvard = styles.Get("elsevier-harvard");
+            CitationDocument.SetTypography(doc, new DocumentTypography { Citation = new TextLayout { Color = "#0070C0" } });
+            CitationDocument.Refresh(doc, harvard, schoolLookup);
+            dynamic harvardRange = schoolBib.Range;
+            Console.WriteLine($"Harvard properties: ASCII={harvardRange.Font.NameAscii}; EastAsia={harvardRange.Font.NameFarEast}; size={harvardRange.Font.Size}; rule={harvardRange.ParagraphFormat.LineSpacingRule}; spacing={harvardRange.ParagraphFormat.LineSpacing}; alignment={harvardRange.ParagraphFormat.Alignment}");
+            Check((string)harvardRange.Font.NameAscii == "Times New Roman" && (float)harvardRange.Font.Size == 10.5f,
+                "Harvard bibliography uses Times New Roman 10.5pt", (string)harvardRange.Text);
+            Check(((int)harvardRange.ParagraphFormat.LineSpacingRule is 1 or 5) && Math.Abs((float)harvardRange.ParagraphFormat.LineSpacing - 18) < 0.1f && (int)harvardRange.ParagraphFormat.Alignment == 3,
+                "Harvard bibliography uses 1.5 lines and justified alignment", (string)harvardRange.Text);
+            dynamic colored = doc.ContentControls[1].Range;
+            Check((int)colored.Font.Color == 0xC07000 && (int)doc.Hyperlinks.Count > 0,
+                "Optional citation color survives hyperlink creation", (string)colored.Text);
+            CitationDocument.Refresh(doc, numeric, schoolLookup);
+            Check((int)doc.ContentControls[1].Range.Font.Color == 0xC07000, "Citation color survives style changes", (string)doc.Content.Text);
+            CitationDocument.SetTypography(doc, new DocumentTypography());
+            CitationDocument.Refresh(doc, harvard, schoolLookup);
+            Check((int)doc.ContentControls[1].Range.Font.Color == -16777216, "Follow style restores automatic citation color", (string)doc.Content.Text);
+
 
         }
         finally

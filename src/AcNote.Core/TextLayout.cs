@@ -2,6 +2,8 @@ namespace AcNote.Core;
 
 public sealed class TextLayout
 {
+    /// <summary>Null follows the style; "auto" restores automatic text color.</summary>
+    public string? Color { get; set; }
     public string? FontFamily { get; set; }
     public string? EastAsiaFontFamily { get; set; }
     public double? FontSize { get; set; }
@@ -18,6 +20,7 @@ public sealed class TextLayout
 
     public void Merge(TextLayout other)
     {
+        Color = other.Color ?? Color;
         FontFamily = other.FontFamily ?? FontFamily;
         EastAsiaFontFamily = other.EastAsiaFontFamily ?? EastAsiaFontFamily;
         FontSize = other.FontSize ?? FontSize;
@@ -35,6 +38,8 @@ public sealed class TextLayout
 
     public void Validate()
     {
+        if (Color is not null && Color != "auto" && !System.Text.RegularExpressions.Regex.IsMatch(Color, "^#[0-9a-fA-F]{6}$"))
+            throw new InvalidOperationException("文字颜色必须为 auto 或 #RRGGBB。");
         if (FontSize is double size && (!double.IsFinite(size) || size < 5 || size > 96))
             throw new InvalidOperationException("字号必须为 5–96 磅。");
         if (LineSpacing is double line && (!double.IsFinite(line) || line < 0.5 || line > 5))

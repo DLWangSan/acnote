@@ -580,6 +580,7 @@ public static class CitationDocument
             // Word removes a Temporary content control when Hyperlinks.Add
             // edits its contents. Add links first, then restore the intended
             // auto-remove behavior for user edits.
+            ApplyColor(current.Range, citationFormat.Color);
             current.Temporary = true;
         }
         SetRefreshSignature(wordDocument, refreshSignature);
@@ -838,6 +839,7 @@ public static class CitationDocument
         // Remove the previous AcNote overrides so "follow style" really resets
         // to the document's underlying Word style, then apply the current values.
         range.Font.Reset();
+        ApplyColor(range, format.Color);
         if (!string.IsNullOrWhiteSpace(format.FontFamily)) range.Font.Name = format.FontFamily;
         if (!string.IsNullOrWhiteSpace(format.EastAsiaFontFamily)) range.Font.NameFarEast = format.EastAsiaFontFamily;
         if (format.FontSize is double size) range.Font.Size = (float)size;
@@ -854,6 +856,15 @@ public static class CitationDocument
         if (format.PageBreakBefore is bool pageBreak) p.PageBreakBefore = pageBreak ? -1 : 0;
         if (format.HangingIndent is double indent) { p.LeftIndent = (float)indent; p.FirstLineIndent = (float)-indent; }
         if (format.Alignment is string alignment) p.Alignment = alignment switch { "center" => 1, "right" => 2, "justify" => 3, _ => 0 };
+    }
+
+    private static void ApplyColor(dynamic range, string? color)
+    {
+        // Word uses a COLORREF (BBGGRR), rather than an RGB integer.
+        range.Font.Color = color is null or "auto" ? -16777216 :
+            Convert.ToInt32(color.Substring(1, 2), 16) |
+            (Convert.ToInt32(color.Substring(3, 2), 16) << 8) |
+            (Convert.ToInt32(color.Substring(5, 2), 16) << 16);
     }
 
     private static void SetText(dynamic control, string text)

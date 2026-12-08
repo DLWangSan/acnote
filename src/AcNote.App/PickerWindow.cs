@@ -116,11 +116,17 @@ public sealed class PickerWindow : Window
             finally { _filtering = false; }
             UpdateCount();
         };
-        DockPanel.SetDock(search, Dock.Top);
+        var searchBar = new DockPanel();
+        var clearSearch = new Button { Content = "清空", ToolTip = "清空搜索，保留已选文献", Margin = new Thickness(8, 0, 0, 12) };
+        clearSearch.Click += (_, _) => { search.Clear(); search.Focus(); };
+        DockPanel.SetDock(clearSearch, Dock.Right);
+        searchBar.Children.Add(clearSearch);
+        searchBar.Children.Add(search);
+        DockPanel.SetDock(searchBar, Dock.Top);
         DockPanel.SetDock(selectionCount, Dock.Bottom);
         _list.ItemTemplate = CreateTemplate();
         root.Children.Add(hint);
-        root.Children.Add(search);
+        root.Children.Add(searchBar);
         root.Children.Add(buttons);
         root.Children.Add(forms);
         root.Children.Add(selectionCount);

@@ -1,7 +1,7 @@
 {
   "id": "elsevier-harvard",
   "name": "Elsevier - Harvard",
-  "version": "1.1",
+  "version": "1.2",
   "layout": "author-year",
   "group": "classic",
   "source": "https://www.elsevier.support/publishing/answer/how-should-i-prepare-the-references-in-my-manuscript",
@@ -42,7 +42,7 @@
   },
   "bibliographyFormat": {
     "fontFamily": "Times New Roman",
-    "eastAsiaFontFamily": "Times New Roman",
+    "eastAsiaFontFamily": "宋体",
     "fontSize": 10.5,
     "superscript": false,
     "hangingIndent": 21,

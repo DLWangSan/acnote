@@ -70,7 +70,10 @@
      <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="420"/><ColumnDefinition Width="5"/><ColumnDefinition Width="390" MinWidth="330"/></Grid.ColumnDefinitions>
      <DockPanel Margin="18,16,14,12">
       <TextBlock DockPanel.Dock="Top" Text="搜索题名、作者或刊名" Foreground="#718096" Margin="0,0,0,6"/>
-      <TextBox x:Name="FilterBox" DockPanel.Dock="Top" ToolTip="搜索题名、作者或刊名" TextChanged="FilterBox_TextChanged"/>
+      <DockPanel DockPanel.Dock="Top">
+       <Button DockPanel.Dock="Right" Content="清空" Click="ClearSearch_Click" ToolTip="清空搜索，保留已选文献"/>
+       <TextBox x:Name="FilterBox" ToolTip="搜索题名、作者或刊名" TextChanged="FilterBox_TextChanged"/>
+      </DockPanel>
       <WrapPanel DockPanel.Dock="Top" Margin="0,6,0,8">
        <Button Content="全选" Click="SelectAllReferences_Click" ToolTip="选中当前筛选显示的全部文献"/>
        <Button Content="取消全选" Click="DeselectAllReferences_Click" ToolTip="取消所有已选文献，包括当前搜索未显示的文献"/>

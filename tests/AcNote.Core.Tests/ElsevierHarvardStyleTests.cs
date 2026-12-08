@@ -69,7 +69,7 @@ public sealed class ElsevierHarvardStyleTests
         Assert.False(style.BibliographyOptions.NumberAuthorYear); Assert.False(style.CitationFormat.Superscript);
         Assert.Equal(1.5, style.BibliographyFormat.LineSpacing); Assert.Equal(21, style.BibliographyFormat.HangingIndent);
         Assert.Equal("Times New Roman", style.BibliographyFormat.FontFamily);
-        Assert.Equal("Times New Roman", style.BibliographyFormat.EastAsiaFontFamily);
+        Assert.Equal("宋体", style.BibliographyFormat.EastAsiaFontFamily);
         Assert.Equal(10.5, style.BibliographyFormat.FontSize);
         Assert.Equal("justify", style.BibliographyFormat.Alignment);
     }

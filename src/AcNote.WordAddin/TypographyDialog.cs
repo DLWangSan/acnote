@@ -80,7 +80,7 @@ internal sealed class TypographyDialog : Form
     {
         private sealed record Choice(string Label, object? Value)
         { public override string ToString() => Label; }
-        private readonly ComboBox _font, _eastAsian, _size, _superscript;
+        private readonly ComboBox _font, _eastAsian, _size, _superscript, _color;
         private readonly ComboBox? _line, _before, _after, _indent, _alignment;
 
         public LayoutChoices(TextLayout initial, bool paragraph)
@@ -94,6 +94,7 @@ internal sealed class TypographyDialog : Form
             _size = Add("字号", new double[] { 5, 6.5, 7.5, 8, 9, 10, 10.5, 11, 12, 14, 15, 16, 18, 20, 22, 24, 26, 28, 36, 42, 48, 54, 72, 96 }
                 .Select(n => new Choice(n switch { 9 => "小五 · 9 磅", 10.5 => "五号 · 10.5 磅", 12 => "小四 · 12 磅", 14 => "四号 · 14 磅", 16 => "三号 · 16 磅", _ => $"{n} 磅" }, n)), initial.FontSize);
             _superscript = Add("文字位置", [new("正常", false), new("上标", true)], initial.Superscript);
+            _color = Add("文字颜色（可选）", [new("自动（正文颜色）", "auto"), new("黑色", "#000000"), new("蓝色", "#0070C0"), new("红色", "#C00000"), new("绿色", "#008000"), new("紫色", "#7030A0")], initial.Color);
             if (!paragraph) return;
             _line = Add("行距", new double[] { 1, 1.15, 1.25, 1.5, 2, 2.5, 3 }.Select(n => new Choice($"{n} 倍", n))
                 .Concat(new double[] { 12, 16, 18, 20, 22, 24, 28 }.Select(n => new Choice($"固定 {n} 磅", -n))),
@@ -127,6 +128,7 @@ internal sealed class TypographyDialog : Form
         private static object? Selected(ComboBox? combo) => (combo?.SelectedItem as Choice)?.Value;
         public TextLayout Value => new()
         {
+            Color = (string?)Selected(_color),
             FontFamily = (string?)Selected(_font), EastAsiaFontFamily = (string?)Selected(_eastAsian),
             FontSize = (double?)Selected(_size), Superscript = (bool?)Selected(_superscript),
             LineSpacing = Selected(_line) is double line && line > 0 ? line : null,
