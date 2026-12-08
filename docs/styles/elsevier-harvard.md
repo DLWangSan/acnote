@@ -21,7 +21,17 @@ Hollin, S.A., Drapkin, A.J., Wancier, J., Huang, Y.P., 1978. Mobile schwannoma o
 
 ## 单独安装
 
-把文件复制到 `%APPDATA%\AcNote\styles\elsevier-harvard.style` 后重启 AcNote，在版式列表选择 **Elsevier - Harvard**。Word/WPS 如未立即显示新项目，保存并重新打开即可。也可以在主程序点击“导入版式”选择文件，导入会重新读取并选中新版式。
+推荐在主程序点击“导入版式”选择文件，导入会创建并选中一个独立的自定义副本，不需要重装软件。
+
+如果已安装的软件尚未内置同 ID 的版式，也可以复制到 `%APPDATA%\AcNote\styles\elsevier-harvard.style` 后重启 AcNote。**0.1.25 已内置此版式；在用户目录放同 ID 的不同文件，会被保护逻辑转存为“旧版自定义”，不会替换原来的内置选项。** 此时应选择导入后的副本，或同步实际安装目录中的以下三份内置文件（先备份）：
+
+```text
+<AcNote安装目录>\styles\elsevier-harvard.style
+<AcNote安装目录>\addin\styles\elsevier-harvard.style
+<AcNote安装目录>\addin-x86\styles\elsevier-harvard.style
+```
+
+默认安装目录通常为 `%LOCALAPPDATA%\Programs\AcNote`，以实际运行程序的位置为准。替换后重新打开 AcNote 和 Word/WPS，选择 **Elsevier - Harvard** 再更新引用。文档已单独保存的字体段落设置优先于版式默认值；要跟随版式，需在插件窗口恢复默认设置。
 
 复制文件即可让已有软件识别新版式，不必为了新增列表项目重装软件。但 **0.1.24 及更早引擎会误删姓名缩写后紧接的逗号**，例如 `Smith, J., 2020` 变成 `Smith, J. 2020`。该问题属于格式引擎，无法仅靠版式文件修复；本次代码一并修正。旧版若要求严格符合这些标点，需使用包含修复的后续构建。
 
