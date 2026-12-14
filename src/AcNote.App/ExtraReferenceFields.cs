@@ -33,6 +33,8 @@ internal sealed class ExtraReferenceFields : StackPanel
             .Where(field => !MainFields.Contains(field)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         // A proceedings volume may be credited to editors rather than personal authors.
         if (type == "proceedings") fields.Insert(0, "editors");
+        if (type == "article-journal" && !fields.Contains("container-title-short", StringComparer.OrdinalIgnoreCase))
+            fields.Insert(0, "container-title-short");
         var key = type + ":" + string.Join("|", fields);
         if (key == _key) return;
         _values = Read(); _boxes.Clear(); Children.Clear(); _key = key;

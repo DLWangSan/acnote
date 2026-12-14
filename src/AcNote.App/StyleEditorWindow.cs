@@ -17,6 +17,7 @@ public sealed class StyleEditorWindow : Window
     private readonly TextBox _citeFirst;
     private readonly TextBox _citeZh;
     private readonly TextBox _citeEn;
+    private readonly ComboBox _nameOrder = new() { ItemsSource = new[] { "姓在前（Weeks J D）", "名字缩写在前（J D Weeks）" }, SelectedIndex = 0, Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly AuthorSeparatorEditor _bibSeparator = new("默认：半角逗号和空格");
     private readonly AuthorSeparatorEditor _citeSeparator = new("按语言默认（和 / and）");
     private bool _syncing;
@@ -59,6 +60,8 @@ public sealed class StyleEditorWindow : Window
         rules.Children.Add(Heading("参考文献里的作者"));
         (_bibMin, _bibFirst, _bibZh, _bibEn) = AddRule(rules);
         rules.Children.Add(_bibSeparator);
+        rules.Children.Add(new TextBlock { Text = "西文作者姓名顺序（仅此版式的文末列表）" });
+        rules.Children.Add(_nameOrder);
         rules.Children.Add(Heading("文中引用里的作者"));
         (_citeMin, _citeFirst, _citeZh, _citeEn) = AddRule(rules);
         rules.Children.Add(_citeSeparator);
@@ -85,12 +88,14 @@ public sealed class StyleEditorWindow : Window
 
         _bibSeparator.Changed += WriteRulesIntoJson;
         _citeSeparator.Changed += WriteRulesIntoJson;
+        _nameOrder.SelectionChanged += (_, _) => WriteRulesIntoJson();
         ReadRules(json);
         _syncing = true;
         Fill(_bibMin, _bibFirst, _bibZh, _bibEn, JsonSerializer.SerializeToNode(resolved.EtAl, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }) as JsonObject, 4, 3, ", 等", ", et al.");
         Fill(_citeMin, _citeFirst, _citeZh, _citeEn, JsonSerializer.SerializeToNode(resolved.CitationEtAl, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }) as JsonObject, 3, 1, "等", " et al.");
         _bibSeparator.Load(resolved.EtAl.AuthorSeparatorZh, resolved.EtAl.AuthorSeparatorEn, resolved.EtAl.AuthorSeparator);
         _citeSeparator.Load(resolved.CitationEtAl.AuthorSeparatorZh, resolved.CitationEtAl.AuthorSeparatorEn, resolved.CitationEtAl.AuthorSeparator);
+        _nameOrder.SelectedIndex = resolved.EtAl.NameOrder == "given-first" ? 1 : 0;
         _syncing = false;
         root.Children.Add(buttons);
         var tabs = new TabControl();
@@ -165,6 +170,7 @@ public sealed class StyleEditorWindow : Window
             if (node is null)
                 return;
             _syncing = true;
+            _nameOrder.SelectedIndex = (node["etAl"]?["nameOrder"]?.GetValue<string>() ?? _resolved.EtAl.NameOrder) == "given-first" ? 1 : 0;
             _bibSeparator.Load(ReadSeparator(node["etAl"], "authorSeparatorZh", _resolved.EtAl.AuthorSeparatorZh), ReadSeparator(node["etAl"], "authorSeparatorEn", _resolved.EtAl.AuthorSeparatorEn), ReadSeparator(node["etAl"], "authorSeparator", _resolved.EtAl.AuthorSeparator));
             _citeSeparator.Load(ReadSeparator(node["citation"]?["etAl"], "authorSeparatorZh", _resolved.CitationEtAl.AuthorSeparatorZh), ReadSeparator(node["citation"]?["etAl"], "authorSeparatorEn", _resolved.CitationEtAl.AuthorSeparatorEn), ReadSeparator(node["citation"]?["etAl"], "authorSeparator", _resolved.CitationEtAl.AuthorSeparator));
             Fill(_bibMin, _bibFirst, _bibZh, _bibEn, node["etAl"] as JsonObject, _resolved.EtAl.MinCount, _resolved.EtAl.UseFirst, _resolved.EtAl.Zh ?? "", _resolved.EtAl.En ?? "");
@@ -190,6 +196,7 @@ public sealed class StyleEditorWindow : Window
             if (node is null)
                 return;
             node["etAl"] = RuleNode(_bibMin, _bibFirst, _bibZh, _bibEn, _bibSeparator.ValueZh, _bibSeparator.ValueEn, node["etAl"] as JsonObject);
+            node["etAl"]!["nameOrder"] = _nameOrder.SelectedIndex == 1 ? "given-first" : "family-first";
             var citation = node["citation"] as JsonObject ?? new JsonObject();
             citation["etAl"] = RuleNode(_citeMin, _citeFirst, _citeZh, _citeEn, _citeSeparator.ValueZh, _citeSeparator.ValueEn, citation["etAl"] as JsonObject);
             node["citation"] = citation;
@@ -202,6 +209,7 @@ public sealed class StyleEditorWindow : Window
             previewRule["En"] = _bibEn.Text;
             previewRule["AuthorSeparatorZh"] = _bibSeparator.ValueZh;
             previewRule["AuthorSeparatorEn"] = _bibSeparator.ValueEn;
+            previewRule["NameOrder"] = _nameOrder.SelectedIndex == 1 ? "given-first" : "family-first";
             _templates.UpdateAuthors(previewRule.Deserialize<EtAlRule>()!);
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)

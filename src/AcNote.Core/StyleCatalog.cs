@@ -33,6 +33,7 @@ public sealed class EtAlRule
     public string? FamilyInitialsSeparator { get; set; }
     public string? InitialsSeparator { get; set; }
     public bool? InitialsUsePeriods { get; set; }
+    public string? NameOrder { get; set; }
 
     public static EtAlRule Default() => new()
     {
@@ -320,5 +321,11 @@ public sealed class StyleCatalog
             target.InitialsSeparator = incoming.InitialsSeparator;
         if (incoming.InitialsUsePeriods is not null)
             target.InitialsUsePeriods = incoming.InitialsUsePeriods;
+        if (incoming.NameOrder is not null)
+        {
+            if (incoming.NameOrder is not ("family-first" or "given-first"))
+                throw new InvalidOperationException("作者姓名顺序必须为 family-first 或 given-first。");
+            target.NameOrder = incoming.NameOrder;
+        }
     }
 }

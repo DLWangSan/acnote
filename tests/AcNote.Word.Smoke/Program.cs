@@ -134,6 +134,13 @@ internal static class Program
             CitationDocument.SetTypography(doc, new DocumentTypography());
             CitationDocument.Refresh(doc, harvard, schoolLookup);
             Check((int)doc.ContentControls[1].Range.Font.Color == -16777216, "Follow style restores automatic citation color", (string)doc.Content.Text);
+            schoolItem.Authors = AuthorFormatter.ParseList("Weeks, Joseph D.");
+            schoolItem.ContainerTitle = "Full journal title";
+            schoolItem.Extra["container-title-short"] = "J. Test.";
+            CitationDocument.Refresh(doc, styles.Get("elsevier-jmmm"), schoolLookup);
+            var jmmmText = (string)schoolBib.Range.Text;
+            Check(jmmmText.Contains("J. D. Weeks,") && jmmmText.Contains("J. Test.") && !jmmmText.Contains("Full journal title"),
+                "JMMM refresh uses given-first authors and manual abbreviation", jmmmText);
 
 
         }

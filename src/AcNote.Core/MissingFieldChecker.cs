@@ -51,6 +51,7 @@ public static class MissingFieldChecker
         (_, "publisher-place") => "出版地",
         (_, "url") => "网址",
         (_, "container-title") => "来源",
+        (_, "container-title-short") => "期刊缩写（手动填写）",
         _ => field,
     };
 }

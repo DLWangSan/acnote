@@ -89,10 +89,13 @@ public static class AuthorFormatter
             return string.IsNullOrEmpty(literal) ? family + given : literal;
 
         if (string.IsNullOrEmpty(family) && !string.IsNullOrEmpty(literal))
-            return FormatOne(Parse(literal));
+            return FormatOne(Parse(literal), rule);
 
         var initials = Initials(given, rule);
-        return string.IsNullOrEmpty(initials) ? family : $"{family}{rule?.FamilyInitialsSeparator ?? " "}{initials}";
+        if (string.IsNullOrEmpty(initials)) return family;
+        if (string.IsNullOrEmpty(family)) return initials;
+        var separator = rule?.FamilyInitialsSeparator ?? " ";
+        return rule?.NameOrder == "given-first" ? $"{initials}{separator}{family}" : $"{family}{separator}{initials}";
     }
 
     private static string ToEditorLine(Author author)

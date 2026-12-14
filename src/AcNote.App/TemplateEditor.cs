@@ -17,7 +17,7 @@ internal sealed class TemplateEditor : DockPanel
     private readonly TextBlock _preview = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12) };
     private readonly CheckBox _all = new() { Content = "DOI / URL 应用于所有文献类型", Margin = new Thickness(8), VerticalAlignment = VerticalAlignment.Center };
     private static readonly (string Id, string Label)[] Fields =
-    [("author", "作者"), ("title", "题名"), ("container-title", "期刊 / 书名"), ("year", "年份"), ("volume", "卷"), ("issue", "期"), ("page", "页码"), ("publisher", "出版社 / 学校"), ("publisher-place", "出版地"), ("doi", "DOI"), ("doi-url", "DOI 链接"), ("url", "URL"), ("literal", "固定文字")];
+    [("author", "作者"), ("title", "题名"), ("container-title", "期刊 / 书名"), ("container-title-short", "期刊缩写（手填）"), ("year", "年份"), ("volume", "卷"), ("issue", "期"), ("page", "页码"), ("publisher", "出版社 / 学校"), ("publisher-place", "出版地"), ("doi", "DOI"), ("doi-url", "DOI 链接"), ("url", "URL"), ("literal", "固定文字")];
 
     public TemplateEditor(ResolvedStyle style)
     {

@@ -15,7 +15,7 @@ internal static class Program
   foreach (var (id,title) in new[]{("a","alpha"),("b","beta"),("c","gamma")}) store.Save(new ReferenceItem { Id=id, Title=title, Year="2024" });
   var session = new Session(store, StyleCatalog.Load(Path.Combine(AppContext.BaseDirectory, "styles")), Path.Combine(folder,"test.acnote"));
   var window = new MainWindow(session);
-  void Call(string name,params object?[] args) => typeof(MainWindow).GetMethod(name,BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(window,args);
+  void Call(string name,params object?[] args) => typeof(MainWindow).GetMethod(name,BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(window,args);
   var filter = (TextBox)window.FindName("FilterBox"); var list=(DataGrid)window.FindName("ReferenceList");
   void Search(string text) {filter.Text=text;Call("Reload",null,false);}
   void Check(bool pass,string message){if(!pass)throw new Exception(message);Console.WriteLine("PASS: "+message);}
@@ -36,6 +36,23 @@ internal static class Program
   var clear=root.Children.OfType<StackPanel>().SelectMany(p=>p.Children.OfType<Button>()).Single(b=>Equals(b.Content,"取消全选"));
   clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Check(picker.SelectedIds.Count==0,"plugin picker clears all selections");
   Check(store.Count()==3 && store.Find("a")!.Title=="alpha","searching and selecting preserve reference metadata");
+  var jmmm=session.Catalog.Get("elsevier-jmmm");
+  var styleEditor=new StyleEditorWindow(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"styles","elsevier-jmmm.style")),jmmm);
+  var authorOrder=(ComboBox)typeof(StyleEditorWindow).GetField("_nameOrder",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(styleEditor)!;
+  var jsonEditor=(TextBox)typeof(StyleEditorWindow).GetField("_editor",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(styleEditor)!;
+  Check(authorOrder.SelectedIndex==1,"style editor loads given-first name order");
+  authorOrder.SelectedIndex=0;
+  using(var parsed=System.Text.Json.JsonDocument.Parse(jsonEditor.Text)) Check(parsed.RootElement.GetProperty("etAl").GetProperty("nameOrder").GetString()=="family-first","name order choice writes only style JSON");
+  authorOrder.SelectedIndex=1;
+  using(var parsed=System.Text.Json.JsonDocument.Parse(jsonEditor.Text)) Check(parsed.RootElement.GetProperty("etAl").GetProperty("initialsUsePeriods").GetBoolean(),"changing name order preserves initials punctuation");
+  Search("alpha");list.SelectedItem=list.Items[0];
+  var extra=typeof(MainWindow).GetField("_extraFields",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(window)!;
+  var boxes=(Dictionary<string,TextBox>)extra.GetType().GetField("_boxes",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(extra)!;
+  Check(boxes.ContainsKey("container-title-short"),"journal abbreviation is editable even under another style");
+  boxes["container-title-short"].Text="J. Mater. Res. Technol.";
+  Call("SaveShown");
+  Check(store.Find("a")!.Extra["container-title-short"]=="J. Mater. Res. Technol.","manual journal abbreviation persists in library independently");
+  styleEditor.Close();
   picker.Close();window.Close();app.Shutdown();
   Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(folder, true);
  }
